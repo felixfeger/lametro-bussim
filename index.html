@@ -12,6 +12,9 @@ canvas{display:block}
 #dest label{display:block;margin-top:6px;font-size:11px;color:#bbb}
 #dest select,#dest button{width:100%;padding:5px;margin-top:2px;background:#222;color:#fff;border:1px solid #555;border-radius:4px}
 #dest button{cursor:pointer}#dest :disabled{opacity:.4}
+#set{position:fixed;right:12px;bottom:12px;width:230px;background:#000b;padding:10px;border-radius:8px;font-size:12px}
+#set h3{margin:0 0 6px;font-size:14px;color:#ffb000}#set label{display:block;margin-top:4px}#set input[type=range]{width:100%}
+#cap{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#000b;padding:6px 14px;border-radius:8px;font-size:14px;color:#ffd27a;display:none;max-width:60%;text-align:center}
 #msg{margin-top:6px;font-size:11px;color:#f88;min-height:14px}
 #start{position:fixed;inset:0;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer}
 #start h1{color:#ffb000;margin:0 0 8px}#start p{max-width:520px;color:#ccc;line-height:1.5}
@@ -21,6 +24,7 @@ canvas{display:block}
 X engine  F drive  G reverse  N neutral
 P parking brake  1 front door  2 rear door
 C camera  L headlights  Space horn
+T stop request (test)
 Drag mouse: look around</div>
 <div id="dest"><h3>DESTINATION CONTROLLER</h3>
 <label>Route</label><select id="rt"></select>
@@ -28,6 +32,13 @@ Drag mouse: look around</div>
 <label>Via</label><select id="vi"></select>
 <button id="b1">IN SERVICE</button><button id="b2">NOT IN SERVICE</button><button id="b3">SPECIAL</button>
 <div id="msg"></div></div>
+<div id="set"><h3>AUDIO SETTINGS</h3>
+<label><input type="checkbox" id="sA"> Announcements</label>
+<label><input type="checkbox" id="sI"> Intersection announcements</label>
+<label><input type="checkbox" id="sS"> Safety announcements</label>
+<label>Announcement volume<input type="range" id="vA" min="0" max="1" step=".05"></label>
+<label>Ambient volume<input type="range" id="vB" min="0" max="1" step=".05"></label></div>
+<div id="cap"></div>
 <div id="start"><h1>LA Metro Bus Simulator</h1><p>Phase 1: New Flyer XN40 CNG (original model, placeholder livery).<br><br>Click to start. Press X to start the engine, F for Drive, 1 / 2 to open the doors.</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -133,21 +144,43 @@ $('b1').onclick=()=>{mode='svc';applySign()};$('b2').onclick=()=>{mode='nis';app
 applySign();
 
 // ---------- Audio ----------
-let AC,eo,eg,nb,horn;
-function audio(){if(AC)return;AC=new(window.AudioContext||window.webkitAudioContext)();eo=AC.createOscillator();eo.type='sawtooth';
- const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=300;eg=AC.createGain();eg.gain.value=0;eo.connect(f);f.connect(eg);eg.connect(AC.destination);eo.start();
- nb=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
-function hiss(dur=.6,vol=.25){if(!AC)return;const s=AC.createBufferSource();s.buffer=nb;const gn=AC.createGain(),hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;
- gn.gain.setValueAtTime(vol,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);s.connect(hp);hp.connect(gn);gn.connect(AC.destination);s.start();s.stop(AC.currentTime+dur)}
-function hornOn(){if(!AC||horn)return;horn=[392,494].map(f=>{const o=AC.createOscillator();o.type='square';o.frequency.value=f;const gn=AC.createGain();gn.gain.value=.05;o.connect(gn);gn.connect(AC.destination);o.start();return o})}
+const DEF={ann:true,inter:true,safe:true,annVol:.9,ambVol:.8};let set;
+try{set=Object.assign({},DEF,JSON.parse(localStorage.getItem('xn40set')||'{}'))}catch(e){set=Object.assign({},DEF)}
+const saveS=()=>{try{localStorage.setItem('xn40set',JSON.stringify(set))}catch(e){}};
+let AC,ambG,annG,nb,horn,eo,eo2,eg,rg;
+function setVol(){if(ambG){ambG.gain.value=set.ambVol;annG.gain.value=set.annVol}}
+function audio(){if(AC)return;AC=new(window.AudioContext||window.webkitAudioContext)();ambG=AC.createGain();annG=AC.createGain();ambG.connect(AC.destination);annG.connect(AC.destination);setVol();
+ nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;eg=AC.createGain();eg.gain.value=0;
+ eo=AC.createOscillator();eo.type='sawtooth';eo2=AC.createOscillator();eo2.type='square';eo.connect(f);eo2.connect(f);f.connect(eg);eg.connect(ambG);eo.start();eo2.start();
+ const loop=(hz,gv)=>{const q=AC.createBufferSource();q.buffer=nb;q.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=hz;const gn=AC.createGain();gn.gain.value=gv;q.connect(fl);fl.connect(gn);gn.connect(ambG);q.start();return gn};
+ rg=loop(700,0);loop(350,.05);if(window.speechSynthesis)speechSynthesis.getVoices()}
+function hiss(dur=.6,vol=.25,hz=2500){if(!AC)return;const q=AC.createBufferSource();q.buffer=nb;const gn=AC.createGain(),hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=hz;
+ gn.gain.setValueAtTime(vol,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);q.connect(hp);hp.connect(gn);gn.connect(ambG);q.start();q.stop(AC.currentTime+dur)}
+function thump(vol=.3){if(!AC)return;const o=AC.createOscillator(),gn=AC.createGain(),t=AC.currentTime;o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(35,t+.18);
+ gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(gn);gn.connect(ambG);o.start();o.stop(t+.22)}
+function tone(hz,t0,dur,vol){const o=AC.createOscillator(),gn=AC.createGain(),t=AC.currentTime+t0;o.type='sine';o.frequency.value=hz;gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(gn);gn.connect(annG);o.start(t);o.stop(t+dur)}
+function chime(k){if(!AC)return;if(k==='ding'){tone(1046,0,.4,.3);tone(1046,.25,.4,.3)}else{tone(659,0,.35,.25);tone(523,.3,.5,.25)}}
+function hornOn(){if(!AC||horn)return;horn=[392,494].map(f=>{const o=AC.createOscillator();o.type='square';o.frequency.value=f;const gn=AC.createGain();gn.gain.value=.05;o.connect(gn);gn.connect(ambG);o.start();return o})}
 function hornOff(){if(horn){horn.forEach(o=>o.stop());horn=null}}
+// announcement queue (never overlaps; same line not repeated within 4 s)
+const Q=[],lastSpoke={};let speaking=false,capT;
+function say(text,pri=1){if(!set.ann||!AC)return;const n=performance.now();if(lastSpoke[text]&&n-lastSpoke[text]<4000)return;if(Q.some(q=>q.t===text))return;if(Q.length>=3&&pri<2)return;Q.push({t:text,p:pri});Q.sort((a,b)=>b.p-a.p);pump()}
+function pump(){if(speaking||!Q.length)return;const q=Q.shift();speaking=true;lastSpoke[q.t]=performance.now();
+ if(q.p>=3)chime('ding');else if(q.p===0)chime('bong');
+ $('cap').textContent=q.t;$('cap').style.display='block';clearTimeout(capT);
+ const done=()=>{speaking=false;capT=setTimeout(()=>{if(!speaking)$('cap').style.display='none'},2500);setTimeout(pump,350)};
+ setTimeout(()=>{if(!window.speechSynthesis)return setTimeout(done,2000);const u=new SpeechSynthesisUtterance(q.t);u.rate=.95;u.volume=set.annVol;
+  const vs=speechSynthesis.getVoices(),vo=vs.find(x=>/en-US/i.test(x.lang)&&/google|natural|samantha|zira/i.test(x.name))||vs.find(x=>/^en/i.test(x.lang));if(vo)u.voice=vo;
+  u.onend=u.onerror=done;speechSynthesis.speak(u)},q.p>=3||q.p===0?600:80)}
 
 // ---------- Vehicle state ----------
-bus.position.set(4,0,40);
-let v=0,h=0,steer=0,gear='N',eng=false,crank=0,pb=true,lights=false,rpm=0,thr=0,camMode=0,yaw=0,pitch=0,msgT=0;
+bus.position.set(4,0,150);
+let v=0,h=0,steer=0,gear='N',eng=false,crank=0,pb=true,lights=false,rpm=0,thr=0,camMode=0,yaw=0,pitch=0,msgT=0,agear=1,dip=0,reqPending=false,reqFor=null,atStop=null,lastInt=null,lastStopA=null,safeT=0,intTxt='';
 const keys={};
 function msg(t){$('msg').textContent=t;msgT=2}
-function toggleDoor(i){if(Math.abs(v)>.5){msg('Stop the bus first');return}doors[i].t=doors[i].t?0:1;hiss(.7)}
+function toggleDoor(i){if(Math.abs(v)>.5){msg('Stop the bus first');return}doors[i].t=doors[i].t?0:1;hiss(.7);
+ if(doors[i].t&&atStop){if(i===0&&reqPending)say('Please use rear exit.',2);atStop.done=true;reqPending=false}}
 addEventListener('keydown',e=>{if(!AC)return;if(e.code==='Space')e.preventDefault();if(e.repeat){keys[e.code]=1;return}keys[e.code]=1;
  switch(e.code){
  case'KeyX':if(Math.abs(v)>=.5)msg('Stop the bus first');else if(eng){eng=false;msg('Engine off')}else if(crank<=0){crank=1.3;msg('Starting engine...')}break;
@@ -155,16 +188,45 @@ addEventListener('keydown',e=>{if(!AC)return;if(e.code==='Space')e.preventDefaul
  case'KeyP':pb=!pb;hiss(.5,.2);break;
  case'Digit1':toggleDoor(0);break;case'Digit2':toggleDoor(1);break;
  case'KeyC':setCam((camMode+1)%4);break;
+ case'KeyT':requestStop(nxtStop);break;
  case'KeyL':lights=!lights;hl.emissive.setHex(lights?0xffffcc:0);break;
  case'Space':hornOn();break}});
-addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='Space')hornOff()});
+addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='KeyS'&&Math.abs(v)>2)hiss(.45,.16,1800);if(e.code==='Space')hornOff()});
 let drag=false;addEventListener('mousedown',e=>{if(e.target.tagName==='CANVAS')drag=true});addEventListener('mouseup',()=>drag=false);
 addEventListener('mousemove',e=>{if(drag){yaw=Math.max(-2.4,Math.min(2.4,yaw-e.movementX*.004));pitch=Math.max(-1,Math.min(1,pitch-e.movementY*.004))}});
+$('sA').checked=set.ann;$('sI').checked=set.inter;$('sS').checked=set.safe;$('vA').value=set.annVol;$('vB').value=set.ambVol;
+[['sA','ann'],['sI','inter'],['sS','safe']].forEach(([i,k])=>$(i).onchange=()=>{set[k]=$(i).checked;saveS();if(k==='ann'&&!set.ann){Q.length=0;if(window.speechSynthesis)speechSynthesis.cancel()}});
+[['vA','annVol'],['vB','ambVol']].forEach(([i,k])=>$(i).oninput=()=>{set[k]=+$(i).value;saveS();setVol()});
 $('start').onclick=()=>{audio();AC.resume();$('start').style.display='none'};
 
 function setCam(n){camMode=n;if(cam.parent)cam.parent.remove(cam);yaw=pitch=0;
  if(n<2){bus.add(cam);cam.position.set(...(n?[0,2.3,3.5]:[-.7,2.05,-4.95]))}else S.add(cam)}
 setCam(0);
+
+// ---------- Bus stops and announcements ----------
+const XN=['Main','Grand','Hill','Spring','Broadway','Flower'],ZN=['Palm','Raymond','Olive','Pine','Walnut','Fremont'];
+const mod=(a,n)=>((a%n)+n)%n,xName=i=>XN[mod(i,6)],zName=j=>ZN[mod(-j,6)];
+const STOPS=[];for(let j=-8;j<=1;j++){const st={name:'Main and '+zName(j),z:j*80-28,x:0};STOPS.push(st);
+ const bl=M(0x2060c0);box(.12,3,.12,gray,9,1.5,st.z,S);box(.6,.45,.05,bl,9,2.9,st.z,S);box(1.6,.1,3.6,gray,10.3,2.6,st.z,S);box(.1,2.2,3.6,glass,11,1.5,st.z,S);box(.4,.1,2.4,gray,10.6,.6,st.z,S)}
+const sI=Sign(128,16,1.4,.18,[0,3.1,-2.0],0);
+const SAFE='Your safety is our top priority. Please report any issues by using the LA Metro Transit Watch App. If you see something, say something.';
+let nxtStop=null;
+function requestStop(s){if(reqPending||!eng)return;reqPending=true;reqFor=s||null;say('Stop requested.',3)}
+function annLogic(dt){
+ const f={x:-Math.sin(h),z:-Math.cos(h)},sp=Math.abs(v),p=bus.position;
+ atStop=null;for(const q of STOPS)if(sp<.6&&Math.abs(p.z-q.z)<14&&p.x-q.x>.5&&p.x-q.x<10)atStop=q;
+ nxtStop=null;if(Math.abs(p.x)<10&&f.z<-.3)for(const q of STOPS)if(q.z<p.z+14&&(!nxtStop||q.z>nxtStop.z))nxtStop=q;
+ if(eng&&v>1.5){
+  let key,txt,dist;
+  if(Math.abs(f.z)>=Math.abs(f.x)){const i=Math.round(p.x/80),j=f.z<0?Math.floor((p.z-.01)/80):Math.ceil((p.z+.01)/80);dist=Math.abs(p.z-j*80);key='z'+i+','+j;txt=`Approaching ${xName(i)} and ${zName(j)}.`}
+  else{const j=Math.round(p.z/80),i=f.x<0?Math.floor((p.x-.01)/80):Math.ceil((p.x+.01)/80);dist=Math.abs(p.x-i*80);key='x'+i+','+j;txt=`Approaching ${zName(j)} and ${xName(i)}.`}
+  if(dist<75&&key!==lastInt){lastInt=key;if(set.inter)say(txt,1)}
+  if(nxtStop){const q=nxtStop,d=p.z-q.z;if(d<160&&lastStopA!==q.name){lastStopA=q.name;say(`Next stop, ${q.name}.`,1)}
+   if(q.req===undefined)q.req=Math.random()<.7?55+Math.random()*45:0;if(q.req&&d<q.req&&!q.done)requestStop(q)}
+  safeT+=dt;if(safeT>120){safeT=0;if(set.safe)say(SAFE,0)}}
+ if(reqPending&&reqFor&&p.z<reqFor.z-18&&f.z<0)reqPending=false;
+ const t=reqPending?(Math.floor(clk.elapsedTime*2)%2?'STOP REQUESTED':' '):atStop?atStop.name.toUpperCase():nxtStop&&p.z-nxtStop.z<400?'NEXT: '+nxtStop.name.toUpperCase():'LA METRO';
+ if(t!==intTxt){intTxt=t;sI.set(t)}}
 
 // ---------- Main loop ----------
 const L=6.6,clk=new THREE.Clock();let hudT=0,clT=0;
@@ -185,16 +247,19 @@ function step(dt){
  bus.position.x+=-Math.sin(h)*v*dt;bus.position.z+=-Math.cos(h)*v*dt;bus.rotation.y=h;
  rollers.forEach(r=>r.rotation.x-=v*dt/.5);steerers.forEach(s=>s.rotation.y=steer*.7);wheel.children[0].rotation.z=steer*-3;
  doors.forEach(d=>{const p=d.d;d.d+=Math.sign(d.t-d.d)*Math.min(Math.abs(d.t-d.d),dt/.9);if(p===d.d)return;
-  const a=d.d*Math.PI*.5;d.L.rotation.y=-a;d.Rr.rotation.y=a;if(d.d===d.t)hiss(.25,.12)});
- rpm=crank>0?280:eng?650+Math.abs(v)*55*(th?1:.7):0;rpm=Math.min(rpm,2300);
- if(eg){eg.gain.setTargetAtTime(crank>0?.1:eng?.1+th*.06:0,AC.currentTime,.1);eo.frequency.setTargetAtTime(18+rpm*.045+(crank>0?Math.sin(clk.elapsedTime*40)*6:0),AC.currentTime,.05)}
+  const a=d.d*Math.PI*.5;d.L.rotation.y=-a;d.Rr.rotation.y=a;if(d.d===d.t){hiss(.25,.12);thump(.2)}});
+ const sp=Math.abs(v),GB=[0,3.5,7,11,15];let ng=1;for(let i=1;i<5;i++)if(sp>GB[i])ng=i+1;
+ if(ng!==agear){if(eng&&sp>1){thump(.12);dip=-400}agear=ng}dip-=dip*Math.min(1,dt*6);
+ const lo=GB[agear-1],hi=agear<5?GB[agear]:22;rpm=crank>0?280:eng?Math.max(600,650+(sp-lo)/(hi-lo)*1300+(th?200:0)+dip):0;
+ if(eg){const t=AC.currentTime,fr=18+rpm*.04+(crank>0?Math.sin(clk.elapsedTime*38)*5:0);eg.gain.setTargetAtTime(crank>0?.16:eng?.12+th*.07:0,t,.08);
+  eo.frequency.setTargetAtTime(fr,t,.04);eo2.frequency.setTargetAtTime(fr/2,t,.04);rg.gain.setTargetAtTime(Math.min(Math.abs(v)/20,1)*.22,t,.2)}
  // sign controls only while stopped
  const stopped=Math.abs(v)<.5;['rt','ds','vi','b1','b2','b3'].forEach(i=>$(i).disabled=!stopped);
 }
 function drawCluster(){cg.fillStyle='#050a10';cg.fillRect(0,0,256,128);cg.textAlign='center';cg.fillStyle='#7fe';cg.font='bold 46px monospace';cg.fillText(Math.round(Math.abs(v)*2.237),80,58);
  cg.font='12px monospace';cg.fillText('MPH',80,76);cg.fillStyle='#fc4';cg.font='bold 40px monospace';cg.fillText(gear,200,56);cg.textAlign='left';cg.font='11px monospace';
  const lamp=(x,y,t,on,c)=>{cg.fillStyle=on?c:'#333';cg.fillText(t,x,y)};
- lamp(8,96,'FRONT DOOR',doors[0].d>.01,'#f44');lamp(8,110,'REAR DOOR',doors[1].d>.01,'#f44');lamp(110,96,'PARK BRAKE',pb,'#f44');lamp(110,110,'LIGHTS',lights,'#4f8');
+ lamp(8,96,'FRONT DOOR',doors[0].d>.01,'#f44');lamp(8,110,'REAR DOOR',doors[1].d>.01,'#f44');lamp(110,96,'PARK BRAKE',pb,'#f44');lamp(110,110,'LIGHTS',lights,'#4f8');lamp(170,82,'STOP REQ',reqPending,'#fc4');
  cg.fillStyle='#8ab';cg.fillText('RPM '+Math.round(rpm/10)*10,170,96);cg.fillText('AIR '+(eng?125:crank>0?90:60)+' PSI',170,110);ct.needsUpdate=true}
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05);step(dt);
  const sx=Math.round(bus.position.x/80)*80,sz=Math.round(bus.position.z/80)*80;ground.position.set(sx,0,sz);bld.position.set(sx,0,sz);
@@ -202,7 +267,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05
  if(camMode<2){cam.rotation.set(pitch,yaw+(camMode?0:0),0)}
  else if(camMode===2){const t=bp.clone().addScaledVector(f,-18).add(new THREE.Vector3(0,6,0));cam.position.lerp(t,.1);cam.lookAt(bp.x,bp.y+2,bp.z)}
  else{cam.position.copy(bp).addScaledVector(r,10).addScaledVector(f,-2).add(new THREE.Vector3(0,2.5,0));cam.lookAt(bp.x,bp.y+1.8,bp.z)}
- clT+=dt;if(clT>.1){clT=0;drawCluster()}
+ annLogic(dt);clT+=dt;if(clT>.1){clT=0;drawCluster()}
  hudT+=dt;if(hudT>.15){hudT=0;$('hud').textContent=`Engine ${eng?'ON':crank>0?'STARTING':'OFF'}   Gear ${gear}   ${Math.round(Math.abs(v)*2.237)} mph
 Parking brake ${pb?'ON':'off'}   Doors F:${doors[0].d>.01?'OPEN':'closed'} R:${doors[1].d>.01?'OPEN':'closed'}
 Camera: ${['Cockpit','Passenger','Chase','Side'][camMode]}`;if(msgT>0&&(msgT-=.15)<=0)$('msg').textContent=''}
