@@ -59,20 +59,21 @@ const bus=new THREE.Group();S.add(bus);
 const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
 const box=(w,h,d,m,x,y,z,p=bus)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
 const white=M(0xf2f2f0),orange=M(0xe8620c),dark=M(0x1c1c1e),gray=M(0x555a60),glass=M(0x88aabb,{opacity:.25,transparent:true,depthWrite:false});
-const ZD=[-4.6,.9],SEG=[[-6.1,-5.15],[-4.05,.35],[1.45,6.1]];
-// walls
-box(.08,1.1,12.2,white,-1.3,1.05,0);box(.08,.3,12.2,white,-1.3,3.15,0);box(.1,.3,12.2,orange,-1.33,1.1,0);box(.04,1.4,12.2,glass,-1.3,2.3,0);
-SEG.forEach(([a,b])=>{const c=(a+b)/2,l=b-a;box(.08,1.1,l,white,1.3,1.05,c);box(.1,.3,l,orange,1.33,1.1,c);if(a>-5)box(.04,1.4,l,glass,1.3,2.3,c)});
-box(.08,.3,12.2,white,1.3,3.15,0);
-box(2.6,1.1,.1,white,0,1.05,-6.1);box(2.6,.3,.1,white,0,3.15,-6.1);box(2.5,1.4,.03,glass,0,2.3,-6.1);
-box(2.6,1.1,.1,white,0,1.05,6.1);box(2.6,.3,.1,white,0,3.15,6.1);box(2,.8,.03,glass,0,2.1,6.1);
-box(2.5,.1,12.1,gray,0,.5,0);box(2.6,.1,12.2,white,0,3.35,0);
+// walls (orange upper, gray skirt, silver roof like the real XN40)
+const gray2=M(0xa9acaf),silver=M(0xc9cdd1),tint=M(0x1d252b,{opacity:.5,transparent:true,depthWrite:false});
+const ZD=[-3.9,3.0],HW=[.75,.5],SEG=[[-6.1,-4.65],[-3.15,2.5],[3.5,6.1]];
+box(.08,.6,12.2,gray2,-1.3,.8,0);box(.08,.5,12.2,orange,-1.3,1.35,0);box(.08,.3,12.2,orange,-1.3,3.15,0);box(.04,1.4,12.2,tint,-1.3,2.3,0);
+SEG.forEach(([a,b])=>{const c=(a+b)/2,l=b-a;box(.08,.6,l,gray2,1.3,.8,c);box(.08,.5,l,orange,1.3,1.35,c);if(a>-5)box(.04,1.4,l,tint,1.3,2.3,c)});
+box(.08,.3,12.2,orange,1.3,3.15,0);
+for(let z=-5.5;z<6;z+=1.2)for(const s of[-1,1]){if(s>0&&SEG.every(([a,b])=>z<a||z>b))continue;box(.06,1.4,.1,orange,s*1.32,2.3,z)}
+box(2.6,.5,.1,orange,0,1.35,-6.1);box(2.6,.6,.1,dark,0,.8,-6.13);box(2.6,.3,.1,orange,0,3.15,-6.1);box(2.5,1.4,.03,glass,0,2.3,-6.1);
+box(2.6,.5,.1,orange,0,1.35,6.1);box(2.6,.6,.1,gray2,0,.8,6.1);box(2.6,.3,.1,orange,0,3.15,6.1);box(2,.8,.03,glass,0,2.1,6.1);
+box(2.5,.1,12.1,gray,0,.5,0);box(2.6,.1,12.2,silver,0,3.35,0);
 // roof CNG tanks
-for(const x of[-.55,.55]){const t=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,4.8,16),M(0xcfcfcf));t.rotation.x=Math.PI/2;t.position.set(x,3.65,2.6);bus.add(t)}
-box(2.4,.15,5,white,0,3.45,2.6);
+box(2.3,.3,8.5,silver,0,3.55,1.8);box(2.3,.12,3,silver,0,3.46,-4.3);
 // wheels
 const rollers=[],steerers=[];
-for(const [x,z,f] of[[-1.28,-4.2,1],[1.28,-4.2,1],[-1.28,3.4,0],[1.28,3.4,0]]){
+for(const [x,z,f] of[[-1.28,-2.2,1],[1.28,-2.2,1],[-1.28,4.4,0],[1.28,4.4,0]]){
  const pv=new THREE.Group();pv.position.set(x,.5,z);bus.add(pv);
  const w=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.32,20),M(0x111111));w.rotation.z=Math.PI/2;
  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.34,12),M(0xaaaaaa));hub.rotation.z=Math.PI/2;
@@ -81,19 +82,19 @@ for(const [x,z,f] of[[-1.28,-4.2,1],[1.28,-4.2,1],[-1.28,3.4,0],[1.28,3.4,0]]){
 for(const s of[-1,1]){box(.08,.6,.3,dark,s*1.55,2.6,-5.75);box(.3,.04,.04,dark,s*1.4,2.9,-5.75)}
 const hl=M(0xffffee,{emissive:0x000000});[-1,1].forEach(s=>{box(.3,.18,.05,hl,s*.95,.85,-6.18);box(.25,.15,.05,M(0xaa0000,{emissive:0x440000}),s*1.0,1.0,6.18)});
 // livery label
-function labelTex(){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle='#0b3d91';x.font='bold 56px sans-serif';x.fillText('METRO',10,60);x.font='bold 30px monospace';x.fillStyle='#333';x.fillText('7621',390,60);return new THREE.CanvasTexture(c)}
-const lb=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.45),new THREE.MeshBasicMaterial({map:labelTex(),transparent:true}));lb.position.set(1.36,.65,3.6);lb.rotation.y=Math.PI/2;bus.add(lb);
-const lb2=lb.clone();lb2.position.set(-1.36,.65,0);lb2.rotation.y=-Math.PI/2;bus.add(lb2);
+function labelTex(){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle='#f4f4f4';x.font='bold 62px sans-serif';x.fillText('Metro',10,64);x.font='bold 26px monospace';x.fillStyle='#fff';x.fillText('5809',410,60);return new THREE.CanvasTexture(c)}
+const lb=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.45),new THREE.MeshBasicMaterial({map:labelTex(),transparent:true}));lb.position.set(1.36,.8,-.3);lb.rotation.y=Math.PI/2;bus.add(lb);
+const lb2=lb.clone();lb2.position.set(-1.36,.8,-.3);lb2.rotation.y=-Math.PI/2;bus.add(lb2);
 // doors (bi-fold panels that swing inward)
 const gm=M(0x1b2a33,{opacity:.6,transparent:true});
-const doors=ZD.map(zc=>{const d={d:0,t:0,L:null,Rr:null};
- for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(1.3,1.75,zc+s*.55);bus.add(pv);box(.04,2.45,.55,gm,0,0,-s*.275,pv);d[s<0?'L':'Rr']=pv}
+const doors=ZD.map((zc,i)=>{const hw=HW[i],d={d:0,t:0,L:null,Rr:null};
+ for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(1.3,1.75,zc+s*hw);bus.add(pv);box(.04,2.45,hw,gm,0,0,-s*hw/2,pv);d[s<0?'L':'Rr']=pv}
  return d});
 // interior
 const seatM=M(0x2d4f9a);
-for(let z=-3.1;z<5.6;z+=.85){if(z>-.4&&z<2.0)continue;for(const s of[-1,1]){box(.5,.08,.5,seatM,s*.95,1,z);box(.5,.55,.08,seatM,s*.95,1.3,z+.25)}}
+for(let z=-2.4;z<5.6;z+=.85){if(z>2.2&&z<3.9)continue;for(const s of[-1,1]){box(.5,.08,.5,seatM,s*.95,1,z);box(.5,.55,.08,seatM,s*.95,1.3,z+.25)}}
 const rail=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,10,8),M(0xe8c020));rail.rotation.x=Math.PI/2;rail.position.set(0,3.0,.5);bus.add(rail);
-for(const z of[-3.9,2.1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,2.5,8),M(0xe8c020));p.position.set(.75,1.8,z);bus.add(p)}
+for(const z of[-2.9,3.7]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,2.5,8),M(0xe8c020));p.position.set(.75,1.8,z);bus.add(p)}
 box(.5,.1,.5,dark,-.7,1.15,-4.75);box(.5,.7,.1,dark,-.7,1.55,-4.5);
 box(1.5,.55,.5,dark,-.3,1.45,-5.75);
 box(.4,1,.4,gray,.55,1.05,-5.0);box(.2,.12,.12,M(0x22cc66,{emissive:0x116633}),.55,1.62,-5.0);
@@ -114,7 +115,7 @@ function Sign(w,h,pw,ph,pos,ry){
   q.fillText(txt,2,h/2+1);const d=q.getImageData(0,0,w,h).data,x=c.getContext('2d');x.fillStyle='#0a0805';x.fillRect(0,0,c.width,c.height);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const on=d[(j*w+i)*4]>100;x.fillStyle=on?'#ffb000':'#1a1208';x.beginPath();x.arc(i*6+3,j*6+3,on?2.7:2,0,7);x.fill()}
   tex.needsUpdate=true}}}
-const sF=Sign(160,20,2.0,.25,[0,3.15,-6.16],Math.PI),sS=Sign(128,16,1.6,.2,[1.35,3.15,-3.0],Math.PI/2),sR=Sign(64,16,.8,.2,[0,3.15,6.16],0);
+const sF=Sign(160,20,2.0,.25,[0,3.15,-6.16],Math.PI),sS=Sign(128,16,1.6,.2,[1.35,3.15,-3.9],Math.PI/2),sR=Sign(64,16,.8,.2,[0,3.15,6.16],0);
 
 // ---------- Destination controller ----------
 const ROUTES=['2','4','20','40','45','720','754','910','950'];
@@ -149,7 +150,7 @@ function msg(t){$('msg').textContent=t;msgT=2}
 function toggleDoor(i){if(Math.abs(v)>.5){msg('Stop the bus first');return}doors[i].t=doors[i].t?0:1;hiss(.7)}
 addEventListener('keydown',e=>{if(!AC)return;if(e.code==='Space')e.preventDefault();if(e.repeat){keys[e.code]=1;return}keys[e.code]=1;
  switch(e.code){
- case'KeyX':if(Math.abs(v)<.5){if(eng){eng=false}else if(!crank)crank=1.3}break;
+ case'KeyX':if(Math.abs(v)>=.5)msg('Stop the bus first');else if(eng){eng=false;msg('Engine off')}else if(crank<=0){crank=1.3;msg('Starting engine...')}break;
  case'KeyF':case'KeyG':case'KeyN':if(Math.abs(v)<1.5){gear={KeyF:'D',KeyG:'R',KeyN:'N'}[e.code];hiss(.2,.1)}else msg('Slow down to change gear');break;
  case'KeyP':pb=!pb;hiss(.5,.2);break;
  case'Digit1':toggleDoor(0);break;case'Digit2':toggleDoor(1);break;
@@ -166,10 +167,10 @@ function setCam(n){camMode=n;if(cam.parent)cam.parent.remove(cam);yaw=pitch=0;
 setCam(0);
 
 // ---------- Main loop ----------
-const L=7.6,clk=new THREE.Clock();let hudT=0,clT=0;
+const L=6.6,clk=new THREE.Clock();let hudT=0,clT=0;
 function step(dt){
  const open=doors.some(d=>d.d>.01);
- if(crank>0){crank-=dt;if(crank<=0)eng=true}
+ if(crank>0){crank-=dt;if(crank<=0){crank=0;eng=true;msg('Engine running')}}
  const th=eng&&keys.KeyW?1:0,br=keys.KeyS?1:0;
  const go=eng&&!pb&&!open&&gear!=='N';let a=0;
  if(go&&th)a+=(gear==='D'?1:-1)*1.7*(1-Math.min(Math.abs(v)/(gear==='D'?20:4),1));
