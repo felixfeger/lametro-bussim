@@ -1,0 +1,2 @@
+Bus model: "MARTA XN40" (https://skfb.ly/pywuS) by scaxfphi876 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+Modified: recolored to a Metro-style livery, original lettering and door leaves removed, wheels separated, and re-exported as metro_xn40.glb.
