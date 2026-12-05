@@ -15,6 +15,7 @@ canvas{display:block}
 #set{position:fixed;right:12px;bottom:12px;width:230px;background:#000b;padding:10px;border-radius:8px;font-size:12px}
 #set h3{margin:0 0 6px;font-size:14px;color:#ffb000}#set label{display:block;margin-top:4px}#set input[type=range]{width:100%}
 #load{position:fixed;left:50%;top:45%;transform:translateX(-50%);background:#000c;padding:12px 18px;border-radius:8px;text-align:center;z-index:5}
+#uit{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border:1px solid #666;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
 #cap{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#000b;padding:6px 14px;border-radius:8px;font-size:14px;color:#ffd27a;display:none;max-width:60%;text-align:center}
 #msg{margin-top:6px;font-size:11px;color:#f88;min-height:14px}
 #start{position:fixed;inset:0;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer}
@@ -26,6 +27,7 @@ X engine  F drive  G reverse  N neutral
 P parking brake  1 front door  2 rear door
 C camera  L headlights  Space horn
 T stop request (test)
+U hide/show menus
 Drag mouse: look around</div>
 <div id="dest"><h3>DESTINATION CONTROLLER</h3>
 <label>Route</label><select id="rt"></select>
@@ -39,10 +41,10 @@ Drag mouse: look around</div>
 <label><input type="checkbox" id="sS"> Safety announcements</label>
 <label>Announcement volume<input type="range" id="vA" min="0" max="1" step=".05"></label>
 <label>Ambient volume<input type="range" id="vB" min="0" max="1" step=".05"></label></div>
-<div id="cap"></div><div id="load">Loading bus model...</div>
+<button id="uit">Hide UI (U)</button><div id="cap"></div><div id="load">Loading bus model...</div>
 <div id="start"><h1>LA Metro Bus Simulator</h1><p>Phase 1: New Flyer XN40 CNG (original model, placeholder livery).<br><br>Bus model: <a style="color:#ffb000" href="https://skfb.ly/pywuS">"MARTA XN40"</a> by scaxfphi876, licensed <a style="color:#ffb000" href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; recolored to a Metro-style livery and modified.<br><br>Click to start. Press X to start the engine, F for Drive, 1 / 2 to open the doors.</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
@@ -78,7 +80,7 @@ new THREE.GLTFLoader().load('metro_xn40.glb',gl=>{
  for(const n of wn){const pv=new THREE.Group();pv.position.copy(n.position);n.position.set(0,0,0);n.parent.add(pv);pv.add(n);rollers.push(n);if(n.name[5]==='F')steerers.push(pv)}
  bus.add(gl.scene);$('load').style.display='none'},undefined,()=>{$('load').innerHTML='Could not load <b>metro_xn40.glb</b>.<br>Put it next to index.html and open the page from a web server (Cloudflare Pages), not from a file.'});
 // animated bi-fold doors (the model's own door leaves were removed)
-const gm=M(0x1b2a33,{opacity:.6,transparent:true}),fr=M(0x1a1a1a),ZD=[-5.07,1.355],HW=[.525,.5],DH=1.6,DY=1.42;
+const gm=M(0x9fc4d6,{opacity:.18,transparent:true,depthWrite:false}),fr=M(0x1a1a1a),ZD=[-5.07,1.355],HW=[.525,.5],DH=1.6,DY=1.42;
 const doors=ZD.map((zc,i)=>{const hw=HW[i],d={d:0,t:0,L:null,Rr:null};
  for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(1.31,DY,zc+s*hw);bus.add(pv);
   box(.04,DH,hw,gm,0,0,-s*hw/2,pv);box(.06,.06,hw,fr,0,DH/2-.03,-s*hw/2,pv);box(.06,.06,hw,fr,0,-DH/2+.03,-s*hw/2,pv);box(.06,DH,.05,fr,0,0,-s*(hw-.025),pv);box(.06,.05,hw,fr,0,.1,-s*hw/2,pv);
@@ -104,6 +106,16 @@ function decal(txt,w,h,font,pos,ry){const c=document.createElement('canvas');c.w
  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.position.set(...pos);m.rotation.y=ry;bus.add(m)}
 decal('Metro Local',2.4,.3,'bold 52px sans-serif',[1.346,2.52,2.9],Math.PI/2);decal('Metro Local',2.4,.3,'bold 52px sans-serif',[-1.346,2.52,2.9],-Math.PI/2);
 decal('Metro',2.2,.5,'bold 100px sans-serif',[1.346,.6,4.6],Math.PI/2);decal('Metro',2.2,.5,'bold 100px sans-serif',[-1.346,.6,4.6],-Math.PI/2);
+
+// interior fittings: overhead rails, stanchions, grab straps, yellow stop-request buttons, ceiling light strips
+const steel=M(0xc4c9cf,{metalness:.7,roughness:.3}),btnOff=M(0xf2c200),btnOn=M(0xff2a1a,{emissive:0xaa0000}),BTN=[];let pressing=false;
+const cyl=(r,h,x,y,z,rx)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),steel);o.position.set(x,y,z);o.rotation.x=rx||0;bus.add(o);return o};
+for(const sx of[-1,1]){cyl(.02,9,sx*.72,2.3,1.0,Math.PI/2);
+ for(const z of[-2.5,-1.5,.5,2.6,3.6]){cyl(.02,2.3-FLOOR,sx*.72,(2.3+FLOOR)/2,z);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.05,.12,.07),btnOff.clone());b.position.set(sx*.675,1.35,z);bus.add(b);BTN.push({m:b,x:sx*.72,z})}
+ for(let z=-3;z<=5;z++){const t=new THREE.Mesh(new THREE.TorusGeometry(.05,.009,6,12),M(0x222222));t.position.set(sx*.72,2.12,z);t.rotation.y=Math.PI/2;bus.add(t)}
+ box(.12,.02,8,M(0xffffff,{emissive:0xffffff}),sx*.5,2.78,1.0)}
+function clearBtn(){BTN.forEach(b=>b.m.material=btnOff)}
 
 // ---------- LED destination signs (5x7 dot-matrix font) ----------
 const FC=" !&-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ",FH="0000000000 00005F0000 3649562050 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 7E1111117E 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6151494543".split(' ');
@@ -171,7 +183,7 @@ let v=0,h=0,steer=0,gear='N',eng=false,crank=0,pb=true,lights=false,rpm=0,thr=0,
 const keys={};
 function msg(t){$('msg').textContent=t;msgT=2}
 function toggleDoor(i){if(Math.abs(v)>.5){msg('Stop the bus first');return}doors[i].t=doors[i].t?0:1;hiss(.7);
- if(doors[i].t&&atStop){if(i===0&&reqPending)say('Please use rear exit.',2);atStop.done=true;reqPending=false}}
+ if(doors[i].t&&atStop){if(i===0&&reqPending)say('Please use rear exit.',2);atStop.done=true;reqPending=false;clearBtn()}}
 addEventListener('keydown',e=>{if(!AC)return;if(e.code==='Space')e.preventDefault();if(e.repeat){keys[e.code]=1;return}keys[e.code]=1;
  switch(e.code){
  case'KeyX':if(Math.abs(v)>=.5)msg('Stop the bus first');else if(eng){eng=false;msg('Engine off')}else if(crank<=0){crank=1.3;msg('Starting engine...')}break;
@@ -179,6 +191,7 @@ addEventListener('keydown',e=>{if(!AC)return;if(e.code==='Space')e.preventDefaul
  case'KeyP':pb=!pb;hiss(.5,.2);break;
  case'Digit1':toggleDoor(0);break;case'Digit2':toggleDoor(1);break;
  case'KeyC':setCam((camMode+1)%4);break;
+ case'KeyU':toggleUI();break;
  case'KeyT':requestStop(nxtStop);break;
  case'KeyL':lights=!lights;hl.emissive.setHex(lights?0xffffcc:0);break;
  case'Space':hornOn();break}});
@@ -188,6 +201,8 @@ addEventListener('mousemove',e=>{if(drag){yaw=Math.max(-2.4,Math.min(2.4,yaw-e.m
 $('sA').checked=set.ann;$('sI').checked=set.inter;$('sS').checked=set.safe;$('vA').value=set.annVol;$('vB').value=set.ambVol;
 [['sA','ann'],['sI','inter'],['sS','safe']].forEach(([i,k])=>$(i).onchange=()=>{set[k]=$(i).checked;saveS();if(k==='ann'&&!set.ann){Q.length=0;if(window.speechSynthesis)speechSynthesis.cancel()}});
 [['vA','annVol'],['vB','ambVol']].forEach(([i,k])=>$(i).oninput=()=>{set[k]=+$(i).value;saveS();setVol()});
+function toggleUI(){const h=$('hud').style.display==='none';['hud','keys','dest','set'].forEach(i=>$(i).style.display=h?'':'none');$('uit').textContent=h?'Hide UI (U)':'Show UI (U)'}
+$('uit').onclick=toggleUI;
 $('start').onclick=()=>{audio();AC.resume();$('start').style.display='none'};
 
 function setCam(n){camMode=n;if(cam.parent)cam.parent.remove(cam);yaw=pitch=0;
@@ -214,9 +229,9 @@ function annLogic(dt){
   else{const j=Math.round(p.z/80),i=f.x<0?Math.floor((p.x-.01)/80):Math.ceil((p.x+.01)/80);dist=Math.abs(p.x-i*80);key='x'+i+','+j;txt=`Approaching ${zName(j)} and ${xName(i)}.`}
   if(dist<75&&key!==lastInt){lastInt=key;if(set.inter)say(txt,1)}
   if(nxtStop){const q=nxtStop,d=p.z-q.z;if(d<160&&lastStopA!==q.name){lastStopA=q.name;say(`Next stop, ${q.name}.`,1)}
-   if(q.req===undefined)q.req=riders.some(r=>r.dest===q)?55+Math.random()*45:0;if(q.req&&d<q.req&&!q.done)requestStop(q)}
+   if(q.req===undefined)q.req=riders.some(r=>r.dest===q)?55+Math.random()*45:0;if(q.req&&d<q.req&&!q.done)pressStop(q)}
   safeT+=dt;if(safeT>120&&set.safe&&!speaking&&!Q.length&&!reqPending&&!atStop&&performance.now()-lastEnd>20000){safeT=0;say(SAFE,0)}}
- if(reqPending&&reqFor&&p.z<reqFor.z-18&&f.z<0)reqPending=false;
+ if(reqPending&&reqFor&&p.z<reqFor.z-18&&f.z<0){reqPending=false;clearBtn()}
  if(reqPending){if(clk.elapsedTime-mqT>.07){mqT=clk.elapsedTime;sI.marq('STOP REQUESTED',clk.elapsedTime);intTxt='REQ'}}
  else{const t=atStop?atStop.name.toUpperCase():nxtStop&&p.z-nxtStop.z<400?'NEXT: '+nxtStop.name.toUpperCase():'LA METRO';if(t!==intTxt){intTxt=t;sI.set(t)}}}
 
@@ -226,7 +241,7 @@ const people=[],riders=[],SEATS=[];
 [[-1.065,.05],[-.665,.05],[.635,.05],[1.035,.05],[-1,1]].forEach(([x,z])=>SEATS.push({x,z,ry:Math.PI,taken:false}));
 const skin=[0xf0c8a0,0xc68e5a,0x8d5524,0xe0b08a],cloth=[0x3a5fa0,0x8a2a2a,0x2a7a4a,0x555555,0xc08a20,0x6a3a8a];
 function person(){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.19,.22,.7,10),M(cloth[Math.random()*6|0]));b.position.y=1.05;
- const hd=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),M(skin[Math.random()*4|0]));hd.position.y=1.55;g.add(b,hd);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),M(skin[Math.random()*4|0]));hd.position.y=1.55;const arm=new THREE.Mesh(new THREE.BoxGeometry(.07,.5,.07),M(0x555555));arm.geometry.translate(0,-.25,0);arm.position.set(.24,1.38,0);g.add(b,hd,arm);g.arm=arm;
  g.legs=[0,1].map(k=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.13,.7,.14),M(0x2a2a35));l.geometry.translate(0,-.35,0);l.position.set(k?.1:-.1,.7,0);g.add(l);return l});return g}
 for(const st of STOPS)for(let k=0,n=1+(Math.random()*2|0);k<n;k++){const m=person();m.position.set(9.4+Math.random()*.9,0,st.z+(k-.5)*1.2);m.rotation.y=-Math.PI/2;S.add(m);people.push({m,state:'wait',stop:st,local:false})}
 function walk(p,tx,tz,dt){const m=p.m,dx=tx-m.position.x,dz=tz-m.position.z,d=Math.hypot(dx,dz);if(d<.08)return true;const st=Math.min(d,1.3*dt);
@@ -242,6 +257,9 @@ function board(p){p.state='board';bus.attach(p.m);p.local=true;p.path=[[2.0,-5.0
 function leave(p){p.state='exit';if(p.seat)p.seat.taken=false;riders.splice(riders.indexOf(p),1);p.m.legs.forEach(l=>l.rotation.x=0);p.m.position.y=FLOOR;
  p.path=[[0,p.m.position.z],[.95,1.355],[2.0,1.355]];
  p.onDone=()=>{S.attach(p.m);p.local=false;const z=p.m.position.z;p.path=[[10.3,z],[10.3,z-9]];p.onDone=()=>{S.remove(p.m);p.dead=true}}}
+function pressStop(q){if(reqPending||pressing)return;const r=riders.find(p=>p.dest===q&&p.state==='sit');if(!r){requestStop(q);return}
+ let best=null,bd=9;for(const b of BTN){const d=Math.hypot(b.x-r.m.position.x,b.z-r.m.position.z);if(d<bd){bd=d;best=b}}
+ pressing=true;r.m.arm.rotation.x=-2.3;setTimeout(()=>{if(best)best.m.material=btnOn;pressing=false;r.m.arm.rotation.x=0;requestStop(q)},800)}
 function npcUpdate(dt){for(let i=people.length-1;i>=0;i--){const p=people[i];
  if(p.state==='wait'&&atStop===p.stop&&doors[0].d>.95)board(p);
  else if(p.state==='sit'&&p.dest&&p.dest===atStop&&doors[1].d>.95)leave(p);
