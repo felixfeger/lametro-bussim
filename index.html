@@ -76,7 +76,7 @@ const box=(w,h,d,m,x,y,z,p=bus)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w
 const white=M(0xf2f2f0),orange=M(0xe8620c),dark=M(0x1c1c1e),gray=M(0x555a60),glass=M(0x88aabb,{opacity:.25,transparent:true,depthWrite:false});
 const FLOOR=.59,FARE=1.75;let fareTotal=0,boardings=0;const rollers=[],steerers=[];
 new THREE.GLTFLoader().load('metro_xn40.glb',gl=>{
- const wn=[];gl.scene.traverse(o=>{if(/^wheel[FR][LR]$/.test(o.name))wn.push(o);if(o.isMesh){o.material.side=THREE.DoubleSide;if(o.material.transparent)o.material.depthWrite=false}});
+ const wn=[];gl.scene.traverse(o=>{if(/^wheel[FR][LR]$/.test(o.name))wn.push(o);if(o.isMesh&&o.material.transparent)o.material.depthWrite=false});
  for(const n of wn){const pv=new THREE.Group();pv.position.copy(n.position);n.position.set(0,0,0);n.parent.add(pv);pv.add(n);rollers.push(n);if(n.name[5]==='F')steerers.push(pv)}
  bus.add(gl.scene);$('load').style.display='none'},undefined,()=>{$('load').innerHTML='Could not load <b>metro_xn40.glb</b>.<br>Put it next to index.html and open the page from a web server (Cloudflare Pages), not from a file.'});
 // animated bi-fold doors (the model's own door leaves were removed)
@@ -108,21 +108,20 @@ function decal(txt,w,h,font,pos,ry){const c=document.createElement('canvas');c.w
 decal('Metro Local',2.4,.3,'bold 52px sans-serif',[1.346,2.52,2.9],Math.PI/2);decal('Metro Local',2.4,.3,'bold 52px sans-serif',[-1.346,2.52,2.9],-Math.PI/2);
 decal('Metro',2.2,.5,'bold 100px sans-serif',[1.346,.6,4.6],Math.PI/2);decal('Metro',2.2,.5,'bold 100px sans-serif',[-1.346,.6,4.6],-Math.PI/2);
 
-// interior fittings: overhead rails, stanchions, grab straps, yellow stop-request buttons, ceiling light strips
-const steel=M(0xc4c9cf,{metalness:.7,roughness:.3}),btnOff=M(0xf2c200),btnOn=M(0xff2a1a,{emissive:0xaa0000}),BTN=[];let pressing=false;
-const cyl=(r,h,x,y,z,rx)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),steel);o.position.set(x,y,z);o.rotation.x=rx||0;bus.add(o);return o};
-for(const sx of[-1,1]){cyl(.02,9,sx*.72,2.3,1.0,Math.PI/2);
- for(const z of[-2.5,-1.5,.5,2.6,3.6]){cyl(.02,2.3-FLOOR,sx*.72,(2.3+FLOOR)/2,z);
-  const b=new THREE.Mesh(new THREE.BoxGeometry(.05,.12,.07),btnOff.clone());b.position.set(sx*.675,1.35,z);bus.add(b);BTN.push({m:b,x:sx*.72,z})}
- for(let z=-3;z<=5;z++){const t=new THREE.Mesh(new THREE.TorusGeometry(.05,.009,6,12),M(0x222222));t.position.set(sx*.72,2.12,z);t.rotation.y=Math.PI/2;bus.add(t)}
- box(.12,.02,8,M(0xffffff,{emissive:0xffffff}),sx*.5,2.78,1.0)}
+// interior fittings: yellow stanchions with stop-request buttons, grab straps, ceiling light strips
+const ymat=M(0xf2c200),btnOff=M(0xf2c200),btnOn=M(0xff2a1a,{emissive:0xaa0000}),BTN=[];let pressing=false;
+for(const sx of[-1,1]){
+ for(const z of[-2.0,.4,2.8]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,2.3-FLOOR,8),ymat);p.position.set(sx*.72,(2.3+FLOOR)/2,z);bus.add(p);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.04,.09,.05),btnOff.clone());b.position.set(sx*.685,1.35,z);bus.add(b);BTN.push({m:b,x:sx*.72,z})}
+ for(let z=-3;z<=5;z++){const t=new THREE.Mesh(new THREE.TorusGeometry(.04,.007,6,12),M(0x222222));t.position.set(sx*.72,2.15,z);t.rotation.y=Math.PI/2;bus.add(t)}
+ box(.1,.02,8,M(0xffffff,{emissive:0xffffff}),sx*.5,2.8,1.0)}
 function clearBtn(){BTN.forEach(b=>b.m.material=btnOff)}
 
 // ---------- LED destination signs (5x7 dot-matrix font) ----------
 const FC=" !&-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ",FH="0000000000 00005F0000 3649562050 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 7E1111117E 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6151494543".split(' ');
 const FONT={};[...FC].forEach((ch,i)=>FONT[ch]=[0,2,4,6,8].map(k=>parseInt(FH[i].substr(k,2),16)));
 function Sign(w,h,pw,ph,pos,ry){const K=6,c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d'),tex=new THREE.CanvasTexture(c);tex.anisotropy=8;
- const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tex}));m.position.set(...pos);m.rotation.y=ry;bus.add(m);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.position.set(...pos);m.rotation.y=ry;bus.add(m);
  function draw(txt,off,sc){const gr=new Uint8Array(w*h),cw=6*sc,y0=Math.floor((h-7*sc)/2);let cx=off;
   for(const ch of txt){const gl=FONT[ch]||FONT[' '];for(let col=0;col<5;col++)for(let row=0;row<7;row++)if(gl[col]>>row&1)for(let a=0;a<sc;a++)for(let b=0;b<sc;b++){const gx=cx+col*sc+a,gy=y0+row*sc+b;if(gx>=0&&gx<w&&gy>=0&&gy<h)gr[gy*w+gx]=1}cx+=cw}
   x.fillStyle='#0a0805';x.fillRect(0,0,c.width,c.height);
@@ -130,7 +129,7 @@ function Sign(w,h,pw,ph,pos,ry){const K=6,c=document.createElement('canvas');c.w
   tex.needsUpdate=true}
  const pick=t=>{for(let sc=Math.floor((h-2)/7);sc>1;sc--)if(t.length*6*sc-sc<=w-4)return sc;return 1};
  return{set(t){const sc=pick(t),len=t.length*6*sc-sc;draw(t,Math.max(2,Math.floor((w-len)/2)),sc)},marq(t,tm){const sc=Math.min(2,pick('X')),len=t.length*6*sc;draw(t,Math.round(w-((tm*40)%(w+len))),sc)}}}
-const sF=Sign(192,30,1.9,.297,[0,2.485,-5.745],Math.PI),sS=Sign(128,20,1.5,.234,[1.352,2.44,-3.85],Math.PI/2),sR=Sign(64,20,.8,.25,[0,2.52,6.115],0);
+const sF=Sign(192,30,1.9,.297,[0,2.485,-5.715],Math.PI),sS=Sign(192,28,1.5,.219,[1.352,2.44,-3.85],Math.PI/2),sR=Sign(64,24,.8,.3,[0,2.52,6.115],0);
 
 // ---------- Destination controller ----------
 const ROUTES=['2','4','20','40','45','720','754','910','950'];
