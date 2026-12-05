@@ -28,6 +28,7 @@ P parking brake  1 front door  2 rear door
 C camera  L headlights  Space horn
 T stop request (test)
 U hide/show menus
+Q/E turn signals  H hazards
 Drag mouse: look around</div>
 <div id="dest"><h3>DESTINATION CONTROLLER</h3>
 <label>Route</label><select id="rt"></select>
@@ -111,14 +112,21 @@ decal('Metro',2.2,.5,'bold 100px sans-serif',[1.346,.6,4.6],Math.PI/2);decal('Me
 // interior fittings: yellow stanchions with stop-request buttons, grab straps, ceiling light strips
 const ymat=M(0xf2c200),btnOff=M(0xf2c200),btnOn=M(0xff2a1a,{emissive:0xaa0000}),BTN=[];let pressing=false;
 for(const sx of[-1,1]){
- for(const z of[-2.0,.4,2.8]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,2.3-FLOOR,8),ymat);p.position.set(sx*.72,(2.3+FLOOR)/2,z);bus.add(p);
-  const b=new THREE.Mesh(new THREE.BoxGeometry(.04,.09,.05),btnOff.clone());b.position.set(sx*.685,1.35,z);bus.add(b);BTN.push({m:b,x:sx*.72,z})}
- for(let z=-3;z<=5;z++){const t=new THREE.Mesh(new THREE.TorusGeometry(.04,.007,6,12),M(0x222222));t.position.set(sx*.72,2.15,z);t.rotation.y=Math.PI/2;bus.add(t)}
+ for(const z of[-2.0,.4,2.8]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,2.3-FLOOR,8),ymat);p.position.set(sx*.42,(2.3+FLOOR)/2,z);bus.add(p);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.04,.09,.05),btnOff.clone());b.position.set(sx*.385,1.35,z);bus.add(b);BTN.push({m:b,x:sx*.42,z})}
+ for(let z=-3;z<=5;z++){const t=new THREE.Mesh(new THREE.TorusGeometry(.04,.007,6,12),M(0x222222));t.position.set(sx*.42,2.15,z);t.rotation.y=Math.PI/2;bus.add(t)}
  box(.1,.02,8,M(0xffffff,{emissive:0xffffff}),sx*.5,2.8,1.0)}
 function clearBtn(){BTN.forEach(b=>b.m.material=btnOff)}
 
+// turn signals (front, side, rear lamps)
+const sigOffC=0x4a2c00,sigM={L:new THREE.MeshBasicMaterial({color:sigOffC}),R:new THREE.MeshBasicMaterial({color:sigOffC})};
+for(const[k,sx]of[['L',-1],['R',1]]){for(const[w,h2,d2,x,y,z]of[[.24,.09,.05,sx*1.1,.95,-5.96],[.2,.1,.04,sx*1.12,1.1,6.1],[.05,.1,.3,sx*1.345,1.15,-4.55],[.05,.1,.3,sx*1.345,1.15,5.2]])box(w,h2,d2,sigM[k],x,y,z)}
+function tick(){if(!AC)return;const o=AC.createOscillator(),gn=AC.createGain(),t=AC.currentTime;o.frequency.value=1700;gn.gain.setValueAtTime(.12,t);gn.gain.exponentialRampToValueAtTime(.001,t+.03);o.connect(gn);gn.connect(ambG);o.start();o.stop(t+.04)}
+function sigUpdate(){const on=(clk.elapsedTime%.66)<.33,act=sig!==0||haz;const L=act&&on&&(sig===-1||haz),R=act&&on&&(sig===1||haz);
+ sigM.L.color.setHex(L?0xffb000:sigOffC);sigM.R.color.setHex(R?0xffb000:sigOffC);if(act&&on!==sigOn)tick();sigOn=on}
+
 // ---------- LED destination signs (5x7 dot-matrix font) ----------
-const FC=" !&-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ",FH="0000000000 00005F0000 3649562050 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 7E1111117E 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6151494543".split(' ');
+const FC=" !&-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ,",FH="0000000000 00005F0000 3649562050 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 7E1111117E 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6151494543 0050300000".split(' ');
 const FONT={};[...FC].forEach((ch,i)=>FONT[ch]=[0,2,4,6,8].map(k=>parseInt(FH[i].substr(k,2),16)));
 function Sign(w,h,pw,ph,pos,ry){const K=6,c=document.createElement('canvas');c.width=w*K;c.height=h*K;const x=c.getContext('2d'),tex=new THREE.CanvasTexture(c);tex.anisotropy=8;
  const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.position.set(...pos);m.rotation.y=ry;bus.add(m);
@@ -129,7 +137,7 @@ function Sign(w,h,pw,ph,pos,ry){const K=6,c=document.createElement('canvas');c.w
   tex.needsUpdate=true}
  const pick=t=>{for(let sc=Math.floor((h-2)/7);sc>1;sc--)if(t.length*6*sc-sc<=w-4)return sc;return 1};
  return{set(t){const sc=pick(t),len=t.length*6*sc-sc;draw(t,Math.max(2,Math.floor((w-len)/2)),sc)},marq(t,tm){const sc=Math.min(2,pick('X')),len=t.length*6*sc;draw(t,Math.round(w-((tm*40)%(w+len))),sc)}}}
-const sF=Sign(192,30,1.9,.297,[0,2.485,-5.715],Math.PI),sS=Sign(192,28,1.5,.219,[1.352,2.44,-3.85],Math.PI/2),sR=Sign(64,24,.8,.3,[0,2.52,6.115],0);
+const sF=Sign(192,30,1.9,.297,[0,2.485,-5.74],Math.PI),sS=Sign(192,28,1.5,.219,[1.352,2.44,-3.85],Math.PI/2),sR=Sign(64,30,.6,.28,[.6,2.78,5.975],0);
 
 // ---------- Destination controller ----------
 const ROUTES=['2','4','20','40','45','720','754','910','950'];
@@ -179,7 +187,7 @@ function pump(){if(speaking||!Q.length)return;const q=Q.shift();speaking=true;la
 
 // ---------- Vehicle state ----------
 bus.position.set(4,0,150);
-let v=0,h=0,steer=0,gear='N',eng=false,crank=0,pb=true,lights=false,rpm=0,thr=0,camMode=0,yaw=0,pitch=0,msgT=0,agear=1,dip=0,reqPending=false,reqFor=null,atStop=null,lastInt=null,lastStopA=null,safeT=0,intTxt='';
+let v=0,h=0,steer=0,gear='N',eng=false,crank=0,pb=true,lights=false,rpm=0,thr=0,camMode=0,yaw=0,pitch=0,msgT=0,agear=1,dip=0,reqPending=false,reqFor=null,atStop=null,lastInt=null,lastStopA=null,safeT=0,intTxt='',sig=0,haz=false,sigOn=false;
 const keys={};
 function msg(t){$('msg').textContent=t;msgT=2}
 function toggleDoor(i){if(Math.abs(v)>.5){msg('Stop the bus first');return}doors[i].t=doors[i].t?0:1;hiss(.7);
@@ -192,6 +200,7 @@ addEventListener('keydown',e=>{if(!AC)return;if(e.code==='Space')e.preventDefaul
  case'Digit1':toggleDoor(0);break;case'Digit2':toggleDoor(1);break;
  case'KeyC':setCam((camMode+1)%4);break;
  case'KeyU':toggleUI();break;
+ case'KeyQ':sig=sig===-1?0:-1;break;case'KeyE':sig=sig===1?0:1;break;case'KeyH':haz=!haz;break;
  case'KeyT':requestStop(nxtStop);break;
  case'KeyL':lights=!lights;hl.emissive.setHex(lights?0xffffcc:0);break;
  case'Space':hornOn();break}});
@@ -218,6 +227,9 @@ const sI=Sign(128,20,1.3,.2,[0,2.2,-3.2],0);
 const SAFE='Your safety is our top priority. Please report any issues by using the LA Metro Transit Watch App. If you see something, say something.';
 let nxtStop=null;
 function requestStop(s){if(reqPending||!eng)return;reqPending=true;reqFor=s||null;say('Stop requested.',3)}
+const MON=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+const clockStr=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' ').toUpperCase();
+function dateStr(){const d=new Date(),n=d.getDate(),u=n%10,suf=(u===1&&n!==11)?'ST':(u===2&&n!==12)?'ND':(u===3&&n!==13)?'RD':'TH';return MON[d.getMonth()]+' '+n+suf+', '+d.getFullYear()}
 function annLogic(dt){
  const f={x:-Math.sin(h),z:-Math.cos(h)},sp=Math.abs(v),p=bus.position;
  atStop=null;for(const q of STOPS)if(sp<.6&&Math.abs(p.z-q.z)<14&&p.x-q.x>.5&&p.x-q.x<10)atStop=q;
@@ -232,8 +244,9 @@ function annLogic(dt){
    if(q.req===undefined)q.req=riders.some(r=>r.dest===q)?55+Math.random()*45:0;if(q.req&&d<q.req&&!q.done)pressStop(q)}
   safeT+=dt;const nw=performance.now();if(safeT>90&&set.safe&&!speaking&&!Q.length&&!reqPending&&!atStop&&nw-lastEnd>2500&&nw-lastHi>15000){safeT=0;say(SAFE,0)}}
  if(reqPending&&reqFor&&p.z<reqFor.z-18&&f.z<0){reqPending=false;clearBtn()}
- if(reqPending){if(clk.elapsedTime-mqT>.07){mqT=clk.elapsedTime;sI.marq('STOP REQUESTED',clk.elapsedTime);intTxt='REQ'}}
- else{const t=atStop?atStop.name.toUpperCase():nxtStop&&p.z-nxtStop.z<400?'NEXT: '+nxtStop.name.toUpperCase():'LA METRO';if(t!==intTxt){intTxt=t;sI.set(t)}}}
+ const tt=clk.elapsedTime,mq=x=>{if(tt-mqT>.07){mqT=tt;sI.marq(x,tt);intTxt='M'}};
+ if(reqPending)mq('STOP REQUESTED');else if(atStop)mq(atStop.name.toUpperCase());else if(nxtStop&&p.z-nxtStop.z<400)mq('NEXT: '+nxtStop.name.toUpperCase());
+ else{const ph=tt%5;let t=' ';if(ph<2)t=clockStr();else if(ph>=2.5&&ph<4.5)t=dateStr();if(t!==intTxt){intTxt=t;sI.set(t)}}}
 
 // ---------- NPC passengers (board, tap, ride, exit by rear door) ----------
 const people=[],riders=[],SEATS=[];
@@ -297,7 +310,7 @@ function step(dt){
  bus.position.x+=-Math.sin(h)*v*dt;bus.position.z+=-Math.cos(h)*v*dt;bus.rotation.y=h;
  rollers.forEach(r=>r.rotation.x-=v*dt/.5);steerers.forEach(s=>s.rotation.y=steer*.7);wheel.children[0].rotation.z=steer*-3;
  doors.forEach(d=>{const p=d.d;d.d+=Math.sign(d.t-d.d)*Math.min(Math.abs(d.t-d.d),dt/.9);if(p===d.d)return;
-  const a=d.d*Math.PI*.5;if(d.slide){d.L.position.z=d.zc-d.hw-d.hw*1.05*d.d;d.Rr.position.z=d.zc+d.hw+d.hw*1.05*d.d}else{d.L.rotation.y=-a;d.Rr.rotation.y=a}if(d.d===d.t){hiss(.25,.12);thump(.2)}});
+  const a=d.d*Math.PI*.5;if(d.slide){const o=Math.min(d.d/.2,1),sl=Math.max((d.d-.2)/.8,0),x=1.315+.04*o;d.L.position.set(x,DY,d.zc-d.hw-d.hw*1.05*sl);d.Rr.position.set(x,DY,d.zc+d.hw+d.hw*1.05*sl)}else{d.L.rotation.y=-a;d.Rr.rotation.y=a}if(d.d===d.t){hiss(.25,.12);thump(.2)}});
  const sp=Math.abs(v),GB=[0,3.5,7,11,15];let ng=1;for(let i=1;i<5;i++)if(sp>GB[i])ng=i+1;
  if(ng!==agear){if(eng&&sp>1){thump(.12);dip=-400}agear=ng}dip-=dip*Math.min(1,dt*6);
  const lo=GB[agear-1],hi=agear<5?GB[agear]:22;rpm=crank>0?280:eng?Math.max(600,650+(sp-lo)/(hi-lo)*1300+(th?200:0)+dip):0;
@@ -309,7 +322,7 @@ function step(dt){
 function drawCluster(){cg.fillStyle='#050a10';cg.fillRect(0,0,256,128);cg.textAlign='center';cg.fillStyle='#7fe';cg.font='bold 46px monospace';cg.fillText(Math.round(Math.abs(v)*2.237),80,58);
  cg.font='12px monospace';cg.fillText('MPH',80,76);cg.fillStyle='#fc4';cg.font='bold 40px monospace';cg.fillText(gear,200,56);cg.textAlign='left';cg.font='11px monospace';
  const lamp=(x,y,t,on,c)=>{cg.fillStyle=on?c:'#333';cg.fillText(t,x,y)};
- lamp(8,96,'FRONT DOOR',doors[0].d>.01,'#f44');lamp(8,110,'REAR DOOR',doors[1].d>.01,'#f44');lamp(110,96,'PARK BRAKE',pb,'#f44');lamp(110,110,'LIGHTS',lights,'#4f8');lamp(170,82,'STOP REQ',reqPending,'#fc4');
+ lamp(8,96,'FRONT DOOR',doors[0].d>.01,'#f44');lamp(8,110,'REAR DOOR',doors[1].d>.01,'#f44');lamp(110,96,'PARK BRAKE',pb,'#f44');lamp(110,110,'LIGHTS',lights,'#4f8');lamp(170,82,'STOP REQ',reqPending,'#fc4');lamp(8,82,'<',sigOn&&(sig===-1||haz),'#4f8');lamp(40,82,'>',sigOn&&(sig===1||haz),'#4f8');
  cg.fillStyle='#8ab';cg.fillText('RPM '+Math.round(rpm/10)*10,170,96);cg.fillText('AIR '+(eng?125:crank>0?90:60)+' PSI',170,110);ct.needsUpdate=true}
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05);step(dt);
  const sx=Math.round(bus.position.x/80)*80,sz=Math.round(bus.position.z/80)*80;ground.position.set(sx,0,sz);bld.position.set(sx,0,sz);
@@ -317,7 +330,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clk.getDelta(),.05
  if(camMode<2){cam.rotation.set(pitch,yaw+(camMode?0:0),0)}
  else if(camMode===2){const t=bp.clone().addScaledVector(f,-18).add(new THREE.Vector3(0,6,0));cam.position.lerp(t,.1);cam.lookAt(bp.x,bp.y+2,bp.z)}
  else{cam.position.copy(bp).addScaledVector(r,10).addScaledVector(f,-2).add(new THREE.Vector3(0,2.5,0));cam.lookAt(bp.x,bp.y+1.8,bp.z)}
- annLogic(dt);npcUpdate(dt);trafficUpdate(dt);clT+=dt;if(clT>.1){clT=0;drawCluster()}
+ annLogic(dt);sigUpdate();npcUpdate(dt);trafficUpdate(dt);clT+=dt;if(clT>.1){clT=0;drawCluster()}
  hudT+=dt;if(hudT>.15){hudT=0;$('hud').textContent=`Engine ${eng?'ON':crank>0?'STARTING':'OFF'}   Gear ${gear}   ${Math.round(Math.abs(v)*2.237)} mph
 Parking brake ${pb?'ON':'off'}   Doors F:${doors[0].d>.01?'OPEN':'closed'} R:${doors[1].d>.01?'OPEN':'closed'}
 Fares $${fareTotal.toFixed(2)} (${boardings} boarded)  Riders ${riders.length}
