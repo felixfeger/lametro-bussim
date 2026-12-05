@@ -80,10 +80,11 @@ new THREE.GLTFLoader().load('metro_xn40.glb',gl=>{
  for(const n of wn){const pv=new THREE.Group();pv.position.copy(n.position);n.position.set(0,0,0);n.parent.add(pv);pv.add(n);rollers.push(n);if(n.name[5]==='F')steerers.push(pv)}
  bus.add(gl.scene);$('load').style.display='none'},undefined,()=>{$('load').innerHTML='Could not load <b>metro_xn40.glb</b>.<br>Put it next to index.html and open the page from a web server (Cloudflare Pages), not from a file.'});
 // animated bi-fold doors (the model's own door leaves were removed)
-const gm=M(0x9fc4d6,{opacity:.18,transparent:true,depthWrite:false}),fr=M(0x1a1a1a),ZD=[-5.07,1.355],HW=[.525,.5],DH=1.6,DY=1.42;
-const doors=ZD.map((zc,i)=>{const hw=HW[i],d={d:0,t:0,L:null,Rr:null};
+const gm=M(0x14181c,{opacity:.72,transparent:true,depthWrite:false}),fr=M(0x101112),ZD=[-5.07,1.355],HW=[.525,.5],DH=1.6,DY=1.42;
+const doors=ZD.map((zc,i)=>{const hw=HW[i],d={d:0,t:0,L:null,Rr:null,hw,zc,slide:i===1};
  for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(1.31,DY,zc+s*hw);bus.add(pv);
-  box(.04,DH,hw,gm,0,0,-s*hw/2,pv);box(.06,.06,hw,fr,0,DH/2-.03,-s*hw/2,pv);box(.06,.06,hw,fr,0,-DH/2+.03,-s*hw/2,pv);box(.06,DH,.05,fr,0,0,-s*(hw-.025),pv);box(.06,.05,hw,fr,0,.1,-s*hw/2,pv);
+  box(.04,DH,hw,gm,0,0,-s*hw/2,pv);box(.07,.08,hw,fr,0,DH/2-.04,-s*hw/2,pv);box(.07,.08,hw,fr,0,-DH/2+.04,-s*hw/2,pv);
+  box(.07,DH,.07,fr,0,0,-s*(hw-.035),pv);box(.07,DH,.07,fr,0,0,-s*.035,pv);box(.07,.06,hw,fr,0,.15,-s*hw/2,pv);
   d[s<0?'L':'Rr']=pv}
  return d});
 // farebox: cabinet, vault top, cash slot, coin entry, TAP reader with live screen
@@ -167,8 +168,8 @@ function chime(k){if(!AC)return;if(k==='ding'){tone(1046,0,.4,.3);tone(1046,.25,
 function hornOn(){if(!AC||horn)return;horn=[392,494].map(f=>{const o=AC.createOscillator();o.type='square';o.frequency.value=f;const gn=AC.createGain();gn.gain.value=.05;o.connect(gn);gn.connect(ambG);o.start();return o})}
 function hornOff(){if(horn){horn.forEach(o=>o.stop());horn=null}}
 // announcement queue (never overlaps; same line not repeated within 4 s)
-const Q=[],lastSpoke={};let speaking=false,capT,lastEnd=0,mqT=0;
-function say(text,pri=1){if(!set.ann||!AC)return;const n=performance.now();if(lastSpoke[text]&&n-lastSpoke[text]<4000)return;if(Q.some(q=>q.t===text))return;if(Q.length>=3&&pri<2)return;if(pri>=2)safeT=0;Q.push({t:text,p:pri});Q.sort((a,b)=>b.p-a.p);pump()}
+const Q=[],lastSpoke={};let speaking=false,capT,lastEnd=0,mqT=0,lastHi=0;
+function say(text,pri=1){if(!set.ann||!AC)return;const n=performance.now();if(lastSpoke[text]&&n-lastSpoke[text]<4000)return;if(Q.some(q=>q.t===text))return;if(Q.length>=3&&pri<2)return;if(pri>=2)lastHi=performance.now();Q.push({t:text,p:pri});Q.sort((a,b)=>b.p-a.p);pump()}
 function pump(){if(speaking||!Q.length)return;const q=Q.shift();speaking=true;lastSpoke[q.t]=performance.now();
  if(q.p>=3)chime('ding');else if(q.p===0)chime('bong');
  $('cap').textContent=q.t;$('cap').style.display='block';clearTimeout(capT);
@@ -221,7 +222,7 @@ function requestStop(s){if(reqPending||!eng)return;reqPending=true;reqFor=s||nul
 function annLogic(dt){
  const f={x:-Math.sin(h),z:-Math.cos(h)},sp=Math.abs(v),p=bus.position;
  atStop=null;for(const q of STOPS)if(sp<.6&&Math.abs(p.z-q.z)<14&&p.x-q.x>.5&&p.x-q.x<10)atStop=q;
- if(atStop)safeT=0;
+
  nxtStop=null;if(Math.abs(p.x)<10&&f.z<-.3)for(const q of STOPS)if(q.z<p.z+14&&(!nxtStop||q.z>nxtStop.z))nxtStop=q;
  if(eng&&v>1.5){
   let key,txt,dist;
@@ -230,7 +231,7 @@ function annLogic(dt){
   if(dist<75&&key!==lastInt){lastInt=key;if(set.inter)say(txt,1)}
   if(nxtStop){const q=nxtStop,d=p.z-q.z;if(d<160&&lastStopA!==q.name){lastStopA=q.name;say(`Next stop, ${q.name}.`,1)}
    if(q.req===undefined)q.req=riders.some(r=>r.dest===q)?55+Math.random()*45:0;if(q.req&&d<q.req&&!q.done)pressStop(q)}
-  safeT+=dt;if(safeT>120&&set.safe&&!speaking&&!Q.length&&!reqPending&&!atStop&&performance.now()-lastEnd>20000){safeT=0;say(SAFE,0)}}
+  safeT+=dt;const nw=performance.now();if(safeT>90&&set.safe&&!speaking&&!Q.length&&!reqPending&&!atStop&&nw-lastEnd>2500&&nw-lastHi>15000){safeT=0;say(SAFE,0)}}
  if(reqPending&&reqFor&&p.z<reqFor.z-18&&f.z<0){reqPending=false;clearBtn()}
  if(reqPending){if(clk.elapsedTime-mqT>.07){mqT=clk.elapsedTime;sI.marq('STOP REQUESTED',clk.elapsedTime);intTxt='REQ'}}
  else{const t=atStop?atStop.name.toUpperCase():nxtStop&&p.z-nxtStop.z<400?'NEXT: '+nxtStop.name.toUpperCase():'LA METRO';if(t!==intTxt){intTxt=t;sI.set(t)}}}
@@ -297,7 +298,7 @@ function step(dt){
  bus.position.x+=-Math.sin(h)*v*dt;bus.position.z+=-Math.cos(h)*v*dt;bus.rotation.y=h;
  rollers.forEach(r=>r.rotation.x-=v*dt/.5);steerers.forEach(s=>s.rotation.y=steer*.7);wheel.children[0].rotation.z=steer*-3;
  doors.forEach(d=>{const p=d.d;d.d+=Math.sign(d.t-d.d)*Math.min(Math.abs(d.t-d.d),dt/.9);if(p===d.d)return;
-  const a=d.d*Math.PI*.5;d.L.rotation.y=-a;d.Rr.rotation.y=a;if(d.d===d.t){hiss(.25,.12);thump(.2)}});
+  const a=d.d*Math.PI*.5;if(d.slide){d.L.position.z=d.zc-d.hw-d.hw*1.05*d.d;d.Rr.position.z=d.zc+d.hw+d.hw*1.05*d.d}else{d.L.rotation.y=-a;d.Rr.rotation.y=a}if(d.d===d.t){hiss(.25,.12);thump(.2)}});
  const sp=Math.abs(v),GB=[0,3.5,7,11,15];let ng=1;for(let i=1;i<5;i++)if(sp>GB[i])ng=i+1;
  if(ng!==agear){if(eng&&sp>1){thump(.12);dip=-400}agear=ng}dip-=dip*Math.min(1,dt*6);
  const lo=GB[agear-1],hi=agear<5?GB[agear]:22;rpm=crank>0?280:eng?Math.max(600,650+(sp-lo)/(hi-lo)*1300+(th?200:0)+dip):0;
